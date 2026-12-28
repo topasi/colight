@@ -1,0 +1,16 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Editors
+.vscode/
+.idea/
+
+# Factory firmware dumps and measurement captures: large, possibly proprietary
+backups/
+captures/
+
+# OS
+Thumbs.db
+.DS_Store
