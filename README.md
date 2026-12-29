@@ -1,4 +1,7 @@
-<img src="docs/images/colight-logo.png" alt="CoLight" width="220" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/colight-logo-dark.svg" />
+  <img src="docs/images/colight-logo-light.svg" alt="CoLight" width="220" />
+</picture>
 
 # colight-controller
 
@@ -18,6 +21,7 @@ platformio.ini            envs: native (host tests), esp32 (bench), esp32_releas
 include/Pins.h            UNVERIFIED pin map, all pins unassigned
 include/Version.h
 lib/LightingCore/src/     hardware-independent logic (state machines + priority arbitration)
+  AppProtocol.*           byte format spoken with the phone app
   LightingEngine.*        owns all controllers, arbitrates halo and beam outputs
   LightingConfig.*        every tunable value (PROVISIONAL ones marked)
   ButtonDetector.*        debounce, short/long press, stuck-button handling
@@ -29,6 +33,7 @@ lib/LightingCore/src/     hardware-independent logic (state machines + priority 
   BenchTestSession.h      guarded output test mode
 src/main.cpp              setup/loop, watchdog, reset reason
 src/hardware/             InputReader, OutputDriver interface, RelayOutputDriver
+src/bluetooth/            BluetoothLink: phone app connection (docs/bluetooth.md)
 src/diagnostics/          SerialConsole (status, events, bench test commands)
 test/                     Unity host tests (committed, run in CI)
 docs/                     requirements, hardware, wiring, decisions, plan, testing/
@@ -60,6 +65,11 @@ pio device monitor          # serial console at 115200 (after the board is verif
 | Beams | stock passing → horn effect (off by default) → manual flasher → manual beam mode |
 
 Temporary overrides never change the saved manual modes. Full details: [docs/requirements.md](docs/requirements.md).
+
+## Phone app
+
+The [CoLight app](https://github.com/topasi/colight-app) connects over Bluetooth LE. Pairing needs the module's own
+6-digit code (`bt code` on the USB serial console shows it). Format and pairing steps: [docs/bluetooth.md](docs/bluetooth.md).
 
 ## Safety
 

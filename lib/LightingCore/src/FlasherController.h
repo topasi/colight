@@ -27,6 +27,13 @@ class FlasherController {
     }
   }
 
+  // Re-sending the running mode does not restart its pattern.
+  void set(FlasherMode m, uint32_t now) {
+    if (m == mode_) return;
+    mode_ = m;
+    startMs_ = now;
+  }
+
   FlasherMode mode() const { return mode_; }
 
   bool sideLit(Side side, uint32_t now, const LightingConfig& cfg) const {

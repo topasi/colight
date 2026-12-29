@@ -69,6 +69,33 @@ void LightingEngine::applyButtonEvents(const PressEvent events[kButtonCount], ui
   dimmer_.onEvent(events[idx(Button::Dimmer)]);
 }
 
+bool LightingEngine::apply(const AppCommand& cmd, uint32_t now) {
+  if (!ignitionOn_) return false;
+
+  switch (cmd.type) {
+    case AppCommandType::SetHalo:
+      startup_.cancel();  // same as a halo button press
+      halo_.set(cmd.halo);
+      break;
+    case AppCommandType::SetBeam:
+      beam_.set(cmd.beam);
+      break;
+    case AppCommandType::SetFlasher:
+      flasher_.set(cmd.flasher, now);
+      break;
+    case AppCommandType::SetBrightness:
+      dimmer_.set(cmd.brightnessPercent);
+      break;
+    case AppCommandType::AllOff:  // brightness is kept
+      startup_.cancel();
+      halo_.reset();
+      beam_.reset();
+      flasher_.reset();
+      break;
+  }
+  return true;
+}
+
 LampOutputs LightingEngine::arbitrate(uint32_t now) const {
   LampOutputs out;
   out.brightnessPercent = dimmer_.percent(cfg_);

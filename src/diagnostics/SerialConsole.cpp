@@ -6,6 +6,7 @@
 #include <strings.h>
 
 #include "BoardMapping.h"
+#include "PairingCode.h"
 #include "Pins.h"
 #include "Version.h"
 
@@ -31,8 +32,8 @@ const char* exitReasonName(BenchTestSession::ExitReason r) {
 }  // namespace
 
 SerialConsole::SerialConsole(const LightingConfig& cfg, const LightingEngine& engine, const hw::BoardIo& io,
-                             BenchTestSession* bench)
-    : cfg_(cfg), engine_(engine), io_(io), bench_(bench) {}
+                             ble::BluetoothLink& bluetooth, BenchTestSession* bench)
+    : cfg_(cfg), engine_(engine), io_(io), bluetooth_(bluetooth), bench_(bench) {}
 
 void SerialConsole::begin(const char* resetReason, bool coldStart) {
   Serial.printf("\n=== colight-controller %s ===\n", COLIGHT_FIRMWARE_VERSION);
@@ -100,6 +101,8 @@ void SerialConsole::handleLine(char* line, uint32_t now) {
     Serial.println("rebooting (software reset: the welcome effect will be skipped)");
     Serial.flush();
     ESP.restart();
+  } else if (!strcasecmp(cmd, "bt")) {
+    handleBluetooth(args);
   } else if (!strcasecmp(cmd, "bench")) {
     handleBench(args, now);
   } else if (!strcasecmp(cmd, "out")) {
@@ -113,6 +116,24 @@ void SerialConsole::handleLine(char* line, uint32_t now) {
     }
   } else {
     Serial.printf("unknown command '%s' (type 'help')\n", cmd);
+  }
+}
+
+void SerialConsole::handleBluetooth(char* args) {
+  const char* action = args ? strtok(args, " ") : nullptr;
+  const char* value = action ? strtok(nullptr, "") : nullptr;
+  uint32_t code = 0;
+
+  if (action && !strcasecmp(action, "forget") && !value) {
+    bluetooth_.forgetPhones();
+  } else if (action && !strcasecmp(action, "code") && !value) {
+    bluetooth_.printPairingCode();
+  } else if (action && !strcasecmp(action, "code") && !strcasecmp(value, "new")) {
+    bluetooth_.setRandomPairingCode();
+  } else if (action && !strcasecmp(action, "code") && parsePairingCode(value, code)) {
+    bluetooth_.setPairingCode(code);
+  } else {
+    Serial.println("usage: bt code | bt code <6 digits> | bt code new | bt forget");
   }
 }
 
@@ -212,6 +233,9 @@ void SerialConsole::printHelp() const {
   Serial.println("  config           timing and feature settings");
   Serial.println("  version          firmware version");
   Serial.println("  reboot           software reset");
+  Serial.println("  bt code          show this module's pairing code");
+  Serial.println("  bt code <6 digits>|new  change it (paired phones stay paired)");
+  Serial.println("  bt forget        remove all paired phones");
   if (bench_) {
     Serial.println("  bench arm BENCH  enter output test mode (safe test loads only)");
     Serial.println("  bench off        leave test mode");
@@ -249,6 +273,7 @@ void SerialConsole::printStatus() const {
                 toString(s.beamMode), toString(s.flasherMode), s.brightnessPercent, s.brightnessLevel);
   Serial.printf("overrides: startup %s  horn effect %s  bench %s\n", onOff(s.startupRunning),
                 onOff(s.hornEffectRunning), onOff(bench_ && bench_->active()));
+  bluetooth_.printStatus();
 
   Serial.println("outputs (commanded):");
   for (uint8_t i = 0; i < pins::kOutputCount; ++i) {

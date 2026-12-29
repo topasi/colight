@@ -15,6 +15,7 @@
 #include "LightingConfig.h"
 #include "LightingEngine.h"
 #include "Version.h"
+#include "bluetooth/BluetoothLink.h"
 #include "diagnostics/SerialConsole.h"
 #include "hardware/BoardIo.h"
 
@@ -30,6 +31,7 @@ constexpr uint32_t kSerialBaud = 115200;
 colight::LightingConfig gConfig;
 colight::LightingEngine gEngine(gConfig);
 colight::hw::BoardIo gIo;
+colight::ble::BluetoothLink gBluetooth;
 
 #if COLIGHT_BENCH_TEST
 colight::BenchTestSession gBench;
@@ -38,7 +40,7 @@ colight::BenchTestSession* const gBenchPtr = &gBench;
 colight::BenchTestSession* const gBenchPtr = nullptr;
 #endif
 
-colight::diag::SerialConsole gConsole(gConfig, gEngine, gIo, gBenchPtr);
+colight::diag::SerialConsole gConsole(gConfig, gEngine, gIo, gBluetooth, gBenchPtr);
 
 const char* resetReasonName(esp_reset_reason_t r) {
   switch (r) {
@@ -90,6 +92,9 @@ void setup() {
 
   gEngine.begin(gIo.readInputs(), millis(), coldStart);
   gConsole.begin(resetReasonName(reason), coldStart);
+
+  // Last: lighting must be ready first and must not depend on Bluetooth.
+  gBluetooth.begin();
 }
 
 void loop() {
@@ -97,6 +102,7 @@ void loop() {
   const uint32_t now = millis();
 
   gIo.poll(now);
+  gBluetooth.poll(gEngine, COLIGHT_LIGHTING_OUTPUTS && gIo.health() == colight::hw::BoardIo::Health::Ok, now);
   colight::LampOutputs out = gEngine.update(gIo.readInputs(), now);
 #if !COLIGHT_LIGHTING_OUTPUTS
   out = colight::LampOutputs{};  // diagnostic build: relays only via bench commands

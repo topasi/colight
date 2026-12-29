@@ -99,3 +99,23 @@ The owner chose to skip the five meter checks and use the published LCTech "ESP3
 - All inputs start `connected = false`, so nothing reaches the lighting logic until a terminal is wired and checked.
 If the self-test fails or a relay/input does not match its label, go back to the continuity checks.
 `COLIGHT_HARDWARE_VERIFIED` stays 0 until bench tests confirm every relay and input.
+
+### D-016 Bluetooth LE link to the phone app (Accepted)
+
+NimBLE-Arduino, pinned to 2.6.1, one phone at a time. The app sends mode requests into the same state machines as the
+buttons, so arbitration (turn signals, passing) is unchanged. NimBLE callbacks only queue commands; the main loop applies
+them. Losing the connection changes nothing: the last modes stay and the buttons keep working. Spec: `docs/bluetooth.md`.
+
+### D-017 Pairing code on the USB console (Replaced by D-018)
+
+Commands need a paired, encrypted link. Each pairing uses a new random 6-digit code printed on the serial console, so
+only someone with physical access can pair a phone. Paired phones reconnect without a code. Trade-off: pairing a new
+phone needs a USB cable, which will be awkward once the controller is mounted. Revisit before Phase 8.
+
+### D-018 Fixed pairing code per module (Provisional)
+
+Each module keeps its own 6-digit code in its flash storage (NVS), so it can be printed on a card and pairing needs no USB
+cable. It is random on first start and can be changed with `bt code`. It is never in the firmware or this repo. Trade-off:
+a fixed code is weaker than a new one per pairing. Each failed attempt lets a nearby attacker learn part of it, so repeated
+attempts can reveal it. Before selling: limit wrong attempts, allow new phones only shortly after ignition on, and give
+the owner a way to forget phones without USB.

@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "AppCommand.h"
 #include "ButtonDetector.h"
 #include "Debouncer.h"
 #include "FlasherController.h"
@@ -21,7 +22,7 @@ struct EngineStatus {
   BeamMode beamMode = BeamMode::Off;
   FlasherMode flasherMode = FlasherMode::Off;
   uint8_t brightnessPercent = 100;
-  uint8_t brightnessLevel = 0;  // 0 = ignition default
+  uint8_t brightnessLevel = 0;  // 0 = ignition default or set by the app
   bool turnActive[kSideCount] = {false, false};
   bool turnLevel[kSideCount] = {false, false};
   bool hazard = false;
@@ -52,6 +53,11 @@ class LightingEngine {
 
   // Call every loop with a fresh raw sample. Never blocks.
   LampOutputs update(const EngineInputs& in, uint32_t now);
+
+  // Apply a request from the phone app. It changes the same saved manual modes as
+  // the buttons, so turn signals and the passing light still take priority.
+  // Returns false (nothing changed) while the ignition is off.
+  bool apply(const AppCommand& cmd, uint32_t now);
 
   const EngineStatus& status() const { return status_; }
 

@@ -120,6 +120,6 @@ road firmware and refuses to run while stock controls are active.
 
 ## Future (not V1)
 
-BLE/Wi-Fi app (React Native + TypeScript) for modes, brightness, timings, live I/O, firmware version, authorised
+The BLE link for modes and brightness exists ([bluetooth.md](bluetooth.md)). Still future: app access to timings, live I/O, firmware version, authorised
 output testing, restore defaults; authenticated OTA updates. The firmware keeps `LightingConfig` and `EngineStatus` as
 the data the app will read and write.
