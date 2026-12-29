@@ -5,6 +5,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "BoardMapping.h"
 #include "Pins.h"
 #include "Version.h"
 
@@ -18,19 +19,6 @@ constexpr const char* kArmPhrase = "BENCH";
 
 const char* onOff(bool v) { return v ? "ON " : "off"; }
 
-const char* inputFunctionName(pins::InputFunction f) {
-  switch (f) {
-    case pins::InputFunction::LeftTurn: return "left turn";
-    case pins::InputFunction::RightTurn: return "right turn";
-    case pins::InputFunction::Passing: return "passing";
-    case pins::InputFunction::Horn: return "horn";
-    case pins::InputFunction::ButtonMainBeam: return "btn main beam";
-    case pins::InputFunction::ButtonFlasher: return "btn flasher";
-    case pins::InputFunction::ButtonHalo: return "btn halo";
-    default: return "btn dimmer";
-  }
-}
-
 const char* exitReasonName(BenchTestSession::ExitReason r) {
   switch (r) {
     case BenchTestSession::ExitReason::Manual: return "manual";
@@ -42,18 +30,25 @@ const char* exitReasonName(BenchTestSession::ExitReason r) {
 
 }  // namespace
 
-SerialConsole::SerialConsole(const LightingConfig& cfg, const LightingEngine& engine, const hw::InputReader& inputs,
-                             const hw::OutputDriver& outputs, BenchTestSession* bench)
-    : cfg_(cfg), engine_(engine), inputs_(inputs), outputs_(outputs), bench_(bench) {}
+SerialConsole::SerialConsole(const LightingConfig& cfg, const LightingEngine& engine, const hw::BoardIo& io,
+                             BenchTestSession* bench)
+    : cfg_(cfg), engine_(engine), io_(io), bench_(bench) {}
 
 void SerialConsole::begin(const char* resetReason, bool coldStart) {
   Serial.printf("\n=== CoLight controller %s ===\n", COLIGHT_FIRMWARE_VERSION);
   Serial.printf("reset reason: %s (%s)\n", resetReason, coldStart ? "cold start" : "warm reset, startup skipped");
-#if !COLIGHT_HARDWARE_VERIFIED
-  Serial.println("WARNING: pin map UNVERIFIED, all GPIOs unassigned, outputs inert.");
+  Serial.printf("pin map: %s\n", COLIGHT_PIN_MAP);
+  Serial.printf("pin self-test: %s\n", io_.healthDetail());
+  if (io_.health() != hw::BoardIo::Health::Ok) {
+    Serial.println("PIN FAULT: a pin the firmware would drive is already driven by something else.");
+    Serial.println("Nothing is being driven. The pin map is probably wrong for this board: stop and report.");
+  }
+#if !COLIGHT_LIGHTING_OUTPUTS
+  Serial.println("diagnostic build: lighting logic does NOT drive relays; only bench commands do.");
 #endif
   Serial.println(bench_ ? "bench test mode: available (type 'help')" : "bench test mode: not in this build");
   prev_ = engine_.status();
+  prevRawIn_ = io_.rawInputs();
 }
 
 void SerialConsole::poll(uint32_t now) {
@@ -95,12 +90,16 @@ void SerialConsole::handleLine(char* line, uint32_t now) {
   } else if (!strcasecmp(cmd, "config")) {
     printConfig();
   } else if (!strcasecmp(cmd, "version")) {
-    Serial.printf("firmware %s, pins %s\n", COLIGHT_FIRMWARE_VERSION,
-                  COLIGHT_HARDWARE_VERIFIED ? "verified" : "UNVERIFIED");
+    Serial.printf("firmware %s, pin map %s\n", COLIGHT_FIRMWARE_VERSION,
+                  COLIGHT_PIN_MAP);
   } else if (!strcasecmp(cmd, "watch")) {
     watch_ = args && !strcasecmp(args, "on");
     lastWatchMs_ = now;
     Serial.printf("watch %s\n", watch_ ? "on" : "off");
+  } else if (!strcasecmp(cmd, "reboot")) {
+    Serial.println("rebooting (software reset: the welcome effect will be skipped)");
+    Serial.flush();
+    ESP.restart();
   } else if (!strcasecmp(cmd, "bench")) {
     handleBench(args, now);
   } else if (!strcasecmp(cmd, "out")) {
@@ -155,18 +154,30 @@ void SerialConsole::handleOut(char* args, uint32_t now) {
   char* num = args ? strtok(args, " ") : nullptr;
   char* state = num ? strtok(nullptr, " ") : nullptr;
   const long n = num ? strtol(num, nullptr, 10) : 0;
-  if (n < 1 || n > pins::kOutputPinCount || !state || (strcasecmp(state, "on") && strcasecmp(state, "off"))) {
+  if (n < 1 || n > pins::kOutputCount || !state || (strcasecmp(state, "on") && strcasecmp(state, "off"))) {
     Serial.println("usage: out <1-8> on|off");
     return;
   }
-  const pins::OutputPin& p = pins::kOutputPins[n - 1];
+  const OutputTerminal& p = pins::kOutputs[n - 1];
   const bool on = !strcasecmp(state, "on");
   bench_->setChannel(idx(p.channel), on, now, cfg_);
-  Serial.printf("[bench] %s (%s, gpio %d) -> %s%s\n", p.label, toString(p.channel), p.gpio, on ? "ON" : "off",
-                p.gpio == pins::kUnassigned ? "  [unassigned: no pin driven]" : "");
+  Serial.printf("[bench] %s (%s, bit %u) -> %s%s\n", p.label, toString(p.channel), p.bit, on ? "ON" : "off",
+                io_.health() == hw::BoardIo::Health::Ok ? "" : "  [PIN FAULT: nothing driven]");
 }
 
 void SerialConsole::logChanges() {
+  const uint8_t raw = io_.rawInputs();
+  if (raw != prevRawIn_) {
+    for (uint8_t i = 0; i < pins::kInputCount; ++i) {
+      const InputTerminal& p = pins::kInputs[i];
+      const bool now = voltagePresent(raw, p.bit, pins::kInputsActiveLow);
+      if (now != voltagePresent(prevRawIn_, p.bit, pins::kInputsActiveLow)) {
+        Serial.printf("[in] %s voltage %s (raw 0x%02X)\n", p.label, now ? "ON" : "off", raw);
+      }
+    }
+    prevRawIn_ = raw;
+  }
+
   const EngineStatus& s = engine_.status();
 
   for (uint8_t i = 0; i < kButtonCount; ++i) {
@@ -200,6 +211,7 @@ void SerialConsole::printHelp() const {
   Serial.println("  watch on|off     print status every second");
   Serial.println("  config           timing and feature settings");
   Serial.println("  version          firmware version");
+  Serial.println("  reboot           software reset");
   if (bench_) {
     Serial.println("  bench arm BENCH  enter output test mode (safe test loads only)");
     Serial.println("  bench off        leave test mode");
@@ -214,10 +226,14 @@ void SerialConsole::printStatus() const {
                 COLIGHT_FIRMWARE_VERSION, s.ignitionOn ? "on" : "off");
 
   Serial.println("inputs (raw gpio -> logical):");
-  for (uint8_t i = 0; i < pins::kInputPinCount; ++i) {
-    const pins::InputPin& p = pins::kInputPins[i];
-    const int8_t raw = inputs_.rawLevel(i);
-    Serial.printf("  %s %-14s gpio %3d raw %2d\n", p.label, inputFunctionName(p.function), p.gpio, raw);
+  const uint8_t raw = io_.rawInputs();
+  Serial.printf("  raw 74HC165 byte 0x%02X, relay byte 0x%02X, self-test %s\n", raw, io_.rawOutputs(),
+                io_.health() == hw::BoardIo::Health::Ok ? "OK" : "PIN FAULT");
+  for (uint8_t i = 0; i < pins::kInputCount; ++i) {
+    const InputTerminal& p = pins::kInputs[i];
+    Serial.printf("  %s %-14s bit %u voltage %s%s\n", p.label, toString(p.function), p.bit,
+                  voltagePresent(raw, p.bit, pins::kInputsActiveLow) ? "YES" : "no ",
+                  p.connected ? "" : "  (not connected to lighting logic)");
   }
   Serial.printf("  stock: L-turn %s (lvl %d)  R-turn %s (lvl %d)  hazard %s  passing %s  horn %s\n",
                 onOff(s.turnActive[0]), s.turnLevel[0], onOff(s.turnActive[1]), s.turnLevel[1], onOff(s.hazard),
@@ -235,10 +251,10 @@ void SerialConsole::printStatus() const {
                 onOff(s.hornEffectRunning), onOff(bench_ && bench_->active()));
 
   Serial.println("outputs (commanded):");
-  for (uint8_t i = 0; i < pins::kOutputPinCount; ++i) {
-    const pins::OutputPin& p = pins::kOutputPins[i];
-    Serial.printf("  %s %-10s gpio %3d %s\n", p.label, toString(p.channel), p.gpio,
-                  onOff(outputs_.channelState(idx(p.channel))));
+  for (uint8_t i = 0; i < pins::kOutputCount; ++i) {
+    const OutputTerminal& p = pins::kOutputs[i];
+    Serial.printf("  %s %-10s bit %u %s\n", p.label, toString(p.channel), p.bit,
+                  onOff(io_.channelState(idx(p.channel))));
   }
 }
 

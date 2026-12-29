@@ -86,3 +86,16 @@ because of relay endurance under flashing, inrush, size and vibration (hardware.
 
 `espressif32@^6.9.0` (Arduino core 2.0.x / ESP-IDF 4.4). The watchdog code also compiles for core 3.x / IDF 5.
 Board `esp32dev` is a placeholder until the module is identified.
+
+### D-015 Adopt the candidate pin map without continuity tracing (Accepted, owner's call)
+
+The owner chose to skip the five meter checks and use the published LCTech "ESP32 Relay Board x8 Modbus" map
+(hardware.md U3) directly. Mitigations instead of tracing:
+- `BoardIo` self-tests every bus pin with the internal pull-up/pull-down before driving it. A pin that is
+  already driven by something else (wrong map) aborts: nothing is driven and the console prints `PIN FAULT`.
+- Output enable is driven HIGH (relays off) first, "all off" is shifted and latched, and only then enabled.
+- The `esp32` diagnostic build never lets the lighting logic drive relays (`COLIGHT_LIGHTING_OUTPUTS=0`);
+  only bench commands do, one channel at a time, with nothing on the terminals.
+- All inputs start `connected = false`, so nothing reaches the lighting logic until a terminal is wired and checked.
+If the self-test fails or a relay/input does not match its label, go back to the continuity checks.
+`COLIGHT_HARDWARE_VERIFIED` stays 0 until bench tests confirm every relay and input.

@@ -20,7 +20,7 @@ Implement/enable and verify in this order. Don't move on until the current step 
 | 6 | Passing override | Pull the passing input to its "pressed" state | All beams low+high while held, previous state after |
 | 7 | Manual flasher | Flasher short ×3, long | Alternating ↔ simultaneous; long restores beam mode; timing matches Phase 4 measurements |
 | 8 | Horn override | Set `hornFlashEnabled = true` in a bench build; tap and hold the horn input | Two synchronized low+high pulses; holding does not retrigger; cooldown works |
-| 9 | Startup animation | Power-cycle; then EN reset | Welcome effect on power-cycle only; skipped after EN/brownout reset |
+| 9 | Startup animation | Power-cycle; then a software or watchdog reset | Welcome effect on power-cycle only; skipped after software/watchdog/brownout reset. Note: on the classic ESP32 the EN/RST button reports as a power-on reset, so it **does** replay the effect |
 | 10 | State restoration | Combine overrides, see Phase 7 | Manual modes never changed by overrides |
 | 11 | Diagnostics | `status`, `config`, bench mode guards | All fields correct; bench refuses while a stock input is active; auto-exits after 60 s |
 
@@ -41,7 +41,7 @@ Implement/enable and verify in this order. Don't move on until the current step 
 | Ignition off/on during active lighting | Everything off; on again: modes OFF, brightness 100%, welcome effect plays |
 | Stuck button | One long-press action at most, then STUCK, ignored until released |
 | Short/long boundary | 1.4 s hold = short, 1.6 s hold = long |
-| Unexpected ESP32 reset (EN) | Outputs go off, restart quietly, no welcome effect |
+| Unexpected ESP32 reset (watchdog, software, brownout) | Outputs go off, restart quietly, no welcome effect |
 | Loss of controller power | Lamps off; **bike's own turn signals, horn, passing, headlight all still work** |
 | Controller disconnected from bike signals | Bike functions unaffected |
 | Output driver failure (relay stuck / driver open) | Note the failure mode; decide if detection is needed (smart high-side switches report faults; relays can't) |

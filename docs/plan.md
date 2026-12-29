@@ -27,7 +27,7 @@ nothing is wired from assumptions.
 | # | Phase | Procedure | Status |
 |---|---|---|---|
 | 0 | Preparation: requirements, architecture, host-tested logic, test procedures | this repo | **Done (awaiting toolchain install to run tests)** |
-| 1 | DIYMORE module identification + firmware backup | [phase-1](testing/phase-1-module-identification.md) | Waiting for hardware |
+| 1 | DIYMORE module identification + firmware backup | [phase-1](testing/phase-1-module-identification.md) | **In progress** (board arrived 2026-12-29) |
 | 2 | Module bench testing (USB, inputs, unloaded relays, reset behaviour, test loads) | [phase-2](testing/phase-2-module-bench.md) | Waiting |
 | 3 | CoLight 3-button switch identification | [phase-3](testing/phase-3-colight-switch.md) | Waiting |
 | 4 | Original controller reverse engineering (lamp-side signals) | [phase-4](testing/phase-4-controller-reverse-engineering.md) | Waiting |

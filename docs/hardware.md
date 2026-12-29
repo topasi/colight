@@ -71,6 +71,8 @@ already allows this. Decide after U1 and the load measurements.
 
 ### U3. DIYMORE board identity and GPIO map
 
+**Status 2026-12-29:** candidate map adopted in `include/Pins.h` without continuity tracing (decisions.md D-015). Boot self-test passed and all 8 relays confirmed (outputs VERIFIED). Input bit order still UNVERIFIED.
+
 - Exact ESP32 module (WROOM-32/32E/32UE, S3, …), revision, flash size (4 MB assumed in `platformio.ini`), PSRAM.
 - Relay → GPIO map, opto input → GPIO map, RS485 pins, any status LEDs or buttons.
 - Relay driver polarity (active-high or active-low), and **what relays do during reset, boot and flashing**.
@@ -80,6 +82,28 @@ already allows this. Decide after U1 and the load measurements.
 - Schematic availability. Many listings have none, so we may need to trace it with a continuity meter.
 
 **Resolved by:** Phase 1 (visual and `esptool` identification, continuity tracing) and Phase 2 (behaviour during reset).
+
+**Phase 1.1 findings (2026-12-29, photos in `captures/phase-1/`):** the relays and inputs are **not on individual
+GPIOs**. The board carries a **74HC595** (serial-in, parallel-out shift register; drives the 8 relay transistors) and a
+second 16-pin chip that is very likely a **74HC165** (parallel-in, serial-out; reads the 8 opto inputs). So the ESP32
+talks to all relays over ~3–4 wires and to all inputs over ~3–4 wires. Consequences:
+
+- `include/Pins.h` needs shift-register pins (data, clock, latch, output-enable) instead of one GPIO per channel, and the
+  hardware layer needs a `ShiftRegisterOutputDriver` and a shift-register input reader. `LightingCore` is unaffected.
+- **Power-up glitch risk:** a 74HC595's outputs are random at power-up until the firmware shifts in zeros, unless its
+  output-enable pin (OE, pin 13) is held high by a pull-up until then. If OE is tied to ground, relays may click at
+  power-up. Trace OE (1.3) and film power-up (Phase 2.3).
+- **Candidate pin map (UNVERIFIED, from a published page for a near-identical board, the LCTech "ESP32 Relay Board x8
+  Modbus": WROOM-32E, P785 optos, 74HC595 + 74HC165 sharing clock and latch):**
+  GPIO13 = 595 OE (active low) · GPIO25 = latch, shared (595 pin 12, 165 pin 1) · GPIO26 = clock, shared (595 pin 11,
+  165 pin 2) · GPIO33 = data to 595 (pin 14) · GPIO27 = data from 165 (pin 9). On that board relays are **active-low**
+  (the byte is inverted before shifting; 0xFF = all off), inputs read **0 = active**, input bits are scrambled
+  (IN1 = bit 4, IN2 = 3, IN3 = 5, IN4 = 2, IN5 = 6, IN6 = 1, IN7 = 7, IN8 = 0, reading MSB first), and input resistors
+  are 4.7 kΩ (`472`), about 2.3 mA at 12 V. Confirm with a 5-point continuity check before any firmware drives these pins.
+- **Input threshold concern:** with 4.7 kΩ and a PC817-class opto, the rear turn signal's ~1.86 V idle level may pass
+  enough current to read as ON. Phase 2.4 tests 1.9 V explicitly; a series Zener per bike input may be needed.
+- Spare GPIOs broken out on headers: **G5, G21, G22, G23** and **5V, GND, TX2, RX2**. Useful later for MOSFET drivers or
+  an encoded main-beam signal (any ESP32 GPIO can do PWM). None of them is ADC-capable. GPIO 5 is a strapping pin.
 
 ### U4. Optocoupler input type and thresholds
 
@@ -143,4 +167,25 @@ Add a row for every verified fact. Copy the method so it can be repeated.
 
 | Date | Fact | Method / instrument | By |
 |---|---|---|---|
-| | | | |
+| 2026-12-29 | ESP32 module marked `ESP32-32E N4` (DOIT), FCC ID `2A877-ESP32-32X`: ESP32-WROOM-32E class, 4 MB flash (N4). To confirm with `esptool flash_id` | Photo of module shield | Owner (photo) |
+| 2026-12-29 | Relays: 8 × Songle `SRD-05VDC-SL-C` (5 V coil), contacts 10 A 30 VDC / 10 A 28 VDC / 10 A 250 VAC, terminals NO / COM / NC | Photo of relay tops | Owner (photo) |
+| 2026-12-29 | Each relay driven by a small SOT-23 transistor with a glass flyback diode and resistors | Photo | Owner (photo) |
+| 2026-12-29 | Relay outputs driven through a `74HC595D` shift register; second 16-pin logic chip (likely `74HC165`) beside it | Photo of chip marking | Owner (photo) |
+| 2026-12-29 | 16 optocouplers marked `P785 GB` (TLP785 / PC817-class). Listing says "input and output isolation", so likely 8 for inputs and 8 between the 74HC595 and the relay transistors (to confirm) | Photo + listing | Owner (photo) |
+| 2026-12-29 | Input terminals in pairs: `IN1 GND` … `IN8 GND` | Photo of silkscreen | Owner (photo) |
+| 2026-12-29 | Power input 2-pin terminal labelled `9-24V`; buck converter (10 µH inductor `100`, SOIC-8 controller, diodes) then `AMS1117-3.3` linear regulator for the ESP32 | Photo | Owner (photo) |
+| 2026-12-29 | USB-C with CH340-family USB-serial chip, `BOOT` and `RST` buttons, `PWR` / `RX` / `TX` LEDs | Photo | Owner (photo) |
+| 2026-12-29 | Headers: `G5 G23 G21 G22` and `5V GND TX2 RX2` | Photo of silkscreen | Owner (photo) |
+| 2026-12-29 | Second logic chip marked `74HC165D` (parallel-in shift register for the inputs); first chip `74HC595D` | Close-up photo (`captures/phase-1/7.jpg`, `8.jpg`) | Owner (photo) |
+| 2026-12-29 | USB side: `SS34` Schottky diode (likely isolates USB 5 V from the board's 5 V rail), `AMS1117-3.3`, 10-pin USB-serial chip (CH340K-style), separate `PWR` / `RX` / `TX` LEDs | Close-up photo | Owner (photo) |
+| 2026-12-29 | Power side: series diode right at the `9-24V` terminal (marking unreadable; possibly reverse-polarity protection), then buck converter (SOIC-8 controller, Schottky, 10 µH). No obvious TVS surge diode | Close-up photo (`9.jpg`) | Owner (photo) |
+| 2026-12-29 | RS485: SOIC-8 transceiver + SOT-23 transistor beside the `A` / `B` terminal | Close-up photo | Owner (photo) |
+| 2026-12-29 | Chip ESP32-D0WD-V3 rev v3.1, 4 MB flash (DIO, 3.3 V), MAC a8:fd:07:75:b8:98. USB-serial is CH340 (VID:PID 1A86:7523), seen as COM3 | `esptool flash_id` | Claude via USB |
+| 2026-12-29 | Factory firmware backed up: 4 MB read twice, identical, SHA-256 `55f6f703…f9a3e4`, in `backups/` (git-ignored) | `esptool read_flash` | Claude via USB |
+| 2026-12-29 | Factory flash layout = standard Arduino default: bootloader 0x1000, partition table 0x8000, otadata 0xE000, app0 0x10000 (1.25 MB), app1 0x150000, spiffs 0x290000, coredump 0x3F0000. Factory app is an Arduino Modbus-slave demo; prints `Modbus Slave Initialization Completed` at 115200 baud | Partition table parsed from the backup; serial capture after reset | Claude via USB |
+| 2026-12-29 | On USB power the red `PWR` LED lights. No relay clicked during ~5 chip resets (EN via RTS) with the factory firmware. Note: an EN reset does not power-cycle the 74HC595, so this does not yet test its random power-up state | Owner observation | Owner |
+| 2026-12-29 | Power-up test: USB unplugged/replugged 5 times, no relay clicks heard. Suggests the outputs stay off at power-up (OE likely held off by a pull-up, to confirm with continuity check 4). Repeat with 12 V power and a film in Phase 2.3 | Owner observation | Owner |
+| 2026-12-29 | Diagnostic firmware flashed (esptool, upload guard left in place). Boot pin self-test: GPIO13 (OE) held HIGH by an external pull-up (explains the quiet power-up), GPIO25/26/33 float (plain chip inputs, nothing else drives them), GPIO27 held HIGH (driven by the 74HC165). Raw input byte 0xFF with nothing connected = active-low inputs as expected. Consistent with the candidate map; relays and input bit order still to confirm on the bench | Firmware self-test over serial | Claude via USB |
+| 2026-12-29 | Relay click test (bench mode, no load): CH1..CH8 = bits 0..7, all eight confirmed one at a time (each relay clicks on/off and only its own red LED lights). Output side of the candidate map VERIFIED Relay outputs are active-low as mapped | Owner observation | Owner |
+| 2026-12-29 | Pressing EN/RST (or an RTS reset) reports `rst:0x1 POWERON_RESET` on this chip, so the firmware cannot tell a button reset from a real power-on | Serial boot log | Claude via USB |
+| 2026-12-29 | Seller listing: "DIYMROE DC 9-24V 4-Channel/8-Channel Esp32 Rs485 Modbus Wifi Bluetooth Relay Optocoupler Isolation Module Type C" (Shopee PH). Power DC 9-24 V **or** USB-C. Diagram labels: power terminal `9-24V` / `GND`, RS485 terminal `A` / `B`, relay terminals `NC` / `COM` / `NO`, headers "Serial Port 2" and "Output I/O". No schematic or pin table | Listing text and images (`captures/phase-1/4.png`–`6.webp`) | Owner |

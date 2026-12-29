@@ -5,8 +5,7 @@
 #include "BenchTestSession.h"
 #include "LightingConfig.h"
 #include "LightingEngine.h"
-#include "hardware/InputReader.h"
-#include "hardware/OutputDriver.h"
+#include "hardware/BoardIo.h"
 
 namespace colight {
 namespace diag {
@@ -14,14 +13,14 @@ namespace diag {
 // Line-based serial console at 115200 baud. Never blocks: poll() reads only
 // what has already arrived.
 //
-//   help | status | config | version | watch on|off
+//   help | status | config | version | watch on|off | reboot
 //   bench arm BENCH | bench off | out <1-8> on|off | alloff   (bench builds only)
 //
-// Button events and override changes are always logged as they happen.
+// Raw input changes, button events and override changes are logged as they happen.
 class SerialConsole {
  public:
-  SerialConsole(const LightingConfig& cfg, const LightingEngine& engine, const hw::InputReader& inputs,
-                const hw::OutputDriver& outputs, BenchTestSession* bench);
+  SerialConsole(const LightingConfig& cfg, const LightingEngine& engine, const hw::BoardIo& io,
+                BenchTestSession* bench);
 
   void begin(const char* resetReason, bool coldStart);
   void poll(uint32_t now);
@@ -37,8 +36,7 @@ class SerialConsole {
 
   const LightingConfig& cfg_;
   const LightingEngine& engine_;
-  const hw::InputReader& inputs_;
-  const hw::OutputDriver& outputs_;
+  const hw::BoardIo& io_;
   BenchTestSession* bench_;
 
   char line_[64] = {};
@@ -46,6 +44,7 @@ class SerialConsole {
   bool watch_ = false;
   uint32_t lastWatchMs_ = 0;
   EngineStatus prev_;
+  uint8_t prevRawIn_ = 0xFF;
   bool benchWasActive_ = false;
 };
 

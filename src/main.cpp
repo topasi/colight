@@ -3,8 +3,8 @@
 // Thin glue only: read inputs -> LightingEngine (hardware-independent, unit
 // tested in lib/LightingCore) -> output driver. No blocking delays anywhere.
 //
-// HARDWARE NOT VERIFIED: every pin in include/Pins.h is unassigned, so this
-// firmware reads and drives nothing until Phase 1 fills in the map.
+// Pin map is a CANDIDATE (include/Pins.h). BoardIo self-tests the pins at
+// boot and drives nothing if they look wrong.
 
 #include <Arduino.h>
 #include <esp_idf_version.h>
@@ -16,8 +16,7 @@
 #include "LightingEngine.h"
 #include "Version.h"
 #include "diagnostics/SerialConsole.h"
-#include "hardware/InputReader.h"
-#include "hardware/RelayOutputDriver.h"
+#include "hardware/BoardIo.h"
 
 #ifndef COLIGHT_BENCH_TEST
 #define COLIGHT_BENCH_TEST 0
@@ -30,8 +29,7 @@ constexpr uint32_t kSerialBaud = 115200;
 
 colight::LightingConfig gConfig;
 colight::LightingEngine gEngine(gConfig);
-colight::hw::InputReader gInputs;
-colight::hw::RelayOutputDriver gOutputs;
+colight::hw::BoardIo gIo;
 
 #if COLIGHT_BENCH_TEST
 colight::BenchTestSession gBench;
@@ -40,7 +38,7 @@ colight::BenchTestSession* const gBenchPtr = &gBench;
 colight::BenchTestSession* const gBenchPtr = nullptr;
 #endif
 
-colight::diag::SerialConsole gConsole(gConfig, gEngine, gInputs, gOutputs, gBenchPtr);
+colight::diag::SerialConsole gConsole(gConfig, gEngine, gIo, gBenchPtr);
 
 const char* resetReasonName(esp_reset_reason_t r) {
   switch (r) {
@@ -77,8 +75,8 @@ void initWatchdog() {
 }  // namespace
 
 void setup() {
-  // 1. Outputs to a known OFF state before anything else can fail.
-  gOutputs.begin();
+  // 1. Pin self-test, then relays to a known OFF state, before anything else can fail.
+  gIo.begin();
 
   Serial.begin(kSerialBaud);
   colight::sanitize(gConfig);
@@ -88,10 +86,9 @@ void setup() {
   // effect. A brownout during cranking or a watchdog reset restarts quietly.
   const bool coldStart = reason == ESP_RST_POWERON;
 
-  gInputs.begin();
   initWatchdog();
 
-  gEngine.begin(gInputs.read(), millis(), coldStart);
+  gEngine.begin(gIo.readInputs(), millis(), coldStart);
   gConsole.begin(resetReasonName(reason), coldStart);
 }
 
@@ -99,7 +96,11 @@ void loop() {
   esp_task_wdt_reset();
   const uint32_t now = millis();
 
-  colight::LampOutputs out = gEngine.update(gInputs.read(), now);
+  gIo.poll(now);
+  colight::LampOutputs out = gEngine.update(gIo.readInputs(), now);
+#if !COLIGHT_LIGHTING_OUTPUTS
+  out = colight::LampOutputs{};  // diagnostic build: relays only via bench commands
+#endif
 
 #if COLIGHT_BENCH_TEST
   gBench.update(now, colight::hasStockActivity(gEngine.status()), gConfig);
@@ -109,5 +110,5 @@ void loop() {
   if (gBench.active()) out = gBench.outputs();
 #endif
 
-  gOutputs.apply(out);
+  gIo.apply(out);
 }

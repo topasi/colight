@@ -24,6 +24,18 @@ constexpr uint8_t idx(Button b) { return static_cast<uint8_t>(b); }
 
 enum class PressEvent : uint8_t { None = 0, Short, Long };
 
+// What a physical input terminal is wired to.
+enum class InputFunction : uint8_t {
+  LeftTurn,
+  RightTurn,
+  Passing,
+  Horn,
+  ButtonMainBeam,
+  ButtonFlasher,
+  ButtonHalo,
+  ButtonDimmer,
+};
+
 // Logical output channels. These are lamp functions, not relay numbers or
 // GPIOs; the hardware layer maps each one to a physical driver.
 enum class Channel : uint8_t {

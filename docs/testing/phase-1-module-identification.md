@@ -91,17 +91,17 @@ flashing layout/offsets. **You confirm before any of it is applied**, and before
 
 | Item | Value | Evidence |
 |---|---|---|
-| ESP32 module marking | | |
-| Chip / revision (esptool) | | |
-| Flash size (esptool) | | |
-| Board name / revision | | |
+| ESP32 module marking | `ESP32-32E N4` (DOIT), FCC ID 2A877-ESP32-32X | Photo |
+| Chip / revision (esptool) | ESP32-D0WD-V3, revision v3.1, dual core 240 MHz, 40 MHz crystal | `esptool flash_id`, 2026-12-29 |
+| Flash size (esptool) | 4 MB (manufacturer 0xC4, device 0x6016), DIO mode, flash voltage 3.3 V | `esptool flash_id` |
+| Board name / revision | DIYMROE 8-channel ESP32 RS485 relay module (same design as LCTech "ESP32 Relay x8 Modbus", pin map unconfirmed) | Listing + photos |
 | Regulator part / input range | | |
 | Reverse-polarity / TVS present? | | |
 | Relay part / rating | | |
 | Opto part / input resistor | | |
 | Input style (voltage vs contact-to-GND) | | |
 | Idle current @12 V | | |
-| Factory backup SHA-256 | | |
+| Factory backup SHA-256 | `55f6f70375811029a06b1b0d2cb7e8784dc69a8f7e92344ad0c33a6d35f9a3e4` (two identical reads, `backups/factory-1.bin`, `-2.bin`) | `esptool read_flash 0 0x400000` |
 
 | Terminal | GPIO | Pull-up? | Notes (strapping/input-only) |
 |---|---|---|---|
