@@ -1,4 +1,4 @@
-# CoLight controller: project instructions
+# colight-controller: project instructions
 
 ESP32 firmware that replaces both original CoLight controllers on a Honda CB500 Hornet 2024 and drives four
 CoLight Apex auxiliary lamps (2 × 4.5", 2 × 3.5"). The owner is an experienced software engineer who is new to

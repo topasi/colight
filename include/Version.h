@@ -1,6 +1,6 @@
 #pragma once
 
-#define COLIGHT_FIRMWARE_VERSION "0.1.0-dev"
+#define COLIGHT_FIRMWARE_VERSION "1.0.0"
 #define COLIGHT_HARDWARE_VERIFIED 0  // set to 1 only after the Pins.h map is confirmed on the board
 #define COLIGHT_PIN_MAP "candidate (LCTech x8 Modbus map, unconfirmed)"
 

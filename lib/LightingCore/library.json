@@ -1,6 +1,6 @@
 {
   "name": "LightingCore",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Hardware-independent lighting state machines and priority arbitration for the CoLight controller. No Arduino or GPIO dependencies, so it builds and tests on the host.",
   "frameworks": "*",
   "platforms": "*"

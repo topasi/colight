@@ -35,7 +35,7 @@ SerialConsole::SerialConsole(const LightingConfig& cfg, const LightingEngine& en
     : cfg_(cfg), engine_(engine), io_(io), bench_(bench) {}
 
 void SerialConsole::begin(const char* resetReason, bool coldStart) {
-  Serial.printf("\n=== CoLight controller %s ===\n", COLIGHT_FIRMWARE_VERSION);
+  Serial.printf("\n=== colight-controller %s ===\n", COLIGHT_FIRMWARE_VERSION);
   Serial.printf("reset reason: %s (%s)\n", resetReason, coldStart ? "cold start" : "warm reset, startup skipped");
   Serial.printf("pin map: %s\n", COLIGHT_PIN_MAP);
   Serial.printf("pin self-test: %s\n", io_.healthDetail());

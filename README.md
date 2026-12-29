@@ -1,4 +1,4 @@
-# CoLight ESP32 lighting controller
+# colight-controller
 
 Custom controller for four CoLight Apex auxiliary lamps on a Honda CB500 Hornet 2024. It replaces both original
 CoLight controllers with a single ESP32 relay module and adds stock-switch integration: turn signal and hazard priority,
