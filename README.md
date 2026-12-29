@@ -1,3 +1,5 @@
+<img src="docs/images/colight-logo.png" alt="CoLight" width="220" />
+
 # colight-controller
 
 Custom controller for four CoLight Apex auxiliary lamps on a Honda CB500 Hornet 2024. It replaces both original
